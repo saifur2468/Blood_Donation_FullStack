@@ -85,7 +85,7 @@ export default function TestimonialSection() {
   const nextRef = useRef<HTMLButtonElement | null>(null);
 
   return (
-    <section className="relative overflow-hidden bg-slate-100 dark:bg-slate-900 px-4 py-20 font-sans md:px-12 border-t border-slate-200 dark:border-slate-800">
+    <section className="relative overflow-hidden bg-slate-50 dark:bg-black px-4 py-20 font-sans md:px-12 border-t border-slate-200 dark:border-slate-800">
       <div className="mx-auto max-w-7xl">
 
         {/* Header */}

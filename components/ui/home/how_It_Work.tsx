@@ -1,356 +1,571 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
-  Check,
-  AlertCircle,
-  Heart,
-  ArrowRight,
-  Sparkles,
   Calendar,
-  ShieldCheck,
-  Droplets,
-  Activity
-} from 'lucide-react';
+  Scale,
+  Heart,
+  Clock,
+  Check,
+  X,
+  RotateCcw,
+} from "lucide-react";
 
-// Blood Compatibility Data
-const bloodGroups = [
-  { group: 'O-', canGiveTo: 'Everyone', note: 'Universal Donor', highlight: true },
-  { group: 'O+', canGiveTo: 'O+, A+, B+, AB+', note: 'Most Common' },
-  { group: 'A-', canGiveTo: 'A-, A+, AB-, AB+', note: 'High Demand' },
-  { group: 'A+', canGiveTo: 'A+, AB+', note: 'Widespread' },
-  { group: 'B-', canGiveTo: 'B-, B+, AB-, AB+', note: 'Rare Type' },
-  { group: 'B+', canGiveTo: 'B+, AB+', note: 'Common' },
-  { group: 'AB-', canGiveTo: 'AB-, AB+', note: 'Very Rare' },
-  { group: 'AB+', canGiveTo: 'AB+ only', note: 'Universal Recipient' }
-];
+interface PrepItem {
+  id: string;
+  text: string;
+}
 
-// Process Steps Data
-const processSteps = [
+interface SelfCheckQuestion {
+  id: string;
+  question: string;
+  hint: string;
+}
+
+interface BloodGroupOption {
+  code: string;
+  demandLabel: string;
+  canGiveTo: string[];
+  summary: string;
+}
+
+const PREP_ITEMS: PrepItem[] = [
   {
-    step: '01',
-    title: 'Register',
-    description: 'Fill in a short digital form with your basic details and medical history.',
-    time: '~5 mins'
+    id: "meal",
+    text: "Eat a healthy, iron-rich meal before donating.",
   },
   {
-    step: '02',
-    title: 'Quick Screening',
-    description: 'Check blood pressure, pulse, temperature, and hemoglobin level.',
-    time: '~10 mins'
+    id: "fluids",
+    text: "Drink plenty of fluids (water or juice) before your visit.",
   },
   {
-    step: '03',
-    title: 'Donate Blood',
-    description: 'Rest comfortably on a cozy couch while one unit of blood is collected.',
-    time: '~8-10 mins'
+    id: "sleep",
+    text: "Get a good night's sleep of 7–8 hours prior to donation.",
   },
   {
-    step: '04',
-    title: 'Rest & Refresh',
-    description: 'Relax 10–15 minutes while enjoying complimentary drinks and snacks.',
-    time: '~15 mins'
-  }
+    id: "avoid",
+    text: "Avoid alcohol and heavy exercises right before donation.",
+  },
 ];
 
-// Statistics Data
-const statsData = [
-  { value: '3 lives', label: 'Saved by one donation', icon: Heart },
-  { value: '350–450 ml', label: 'Standard donation volume', icon: Droplets },
-  { value: '10–15 min', label: 'Average donation time', icon: Activity },
-  { value: '3–4 months', label: 'Gap between donations', icon: Calendar }
+const WAIT_ITEMS: string[] = [
+  "People who are currently unwell, cold, or have a fever.",
+  "People taking certain prescription medications or antibiotics.",
+  "Pregnant individuals or those temporarily post-childbirth.",
+  "Recent body art, tattoos, or surgical procedures.",
 ];
 
-export default function BloodDonationSection() {
-  const [selectedBlood, setSelectedBlood] = useState('O-');
-  const [hoveredStep, setHoveredStep] = useState<number | null>(null);
+const SELF_CHECK_QUESTIONS: SelfCheckQuestion[] = [
+  {
+    id: "age",
+    question: "Are you generally 18 years or older (within local donor age guidelines)?",
+    hint: "Minimum and maximum age limits depend on local blood bank guidelines.",
+  },
+  {
+    id: "weight",
+    question: "Do you weigh at least 50 kg (110 lbs)?",
+    hint: "Standard whole blood donation typically requires at least 50 kg.",
+  },
+  {
+    id: "health",
+    question: "Are you feeling well today with no fever, cold, or active infection?",
+    hint: "You should feel healthy on donation day and pass screening/hemoglobin checks.",
+  },
+  {
+    id: "deferral",
+    question: "Have you avoided recent tattoos/body art, surgery, or restricted medications?",
+    hint: "If unsure about a recent procedure or medication, consult a medical officer.",
+  },
+];
 
-  const currentBloodInfo = bloodGroups.find(bg => bg.group === selectedBlood) || bloodGroups[0];
+const BLOOD_GROUPS: BloodGroupOption[] = [
+  {
+    code: "O-",
+    demandLabel: "Selected",
+    canGiveTo: ["Everyone"],
+    summary:
+      "O-negative red cells can be transfused to patients of any blood group during emergencies.",
+  },
+  {
+    code: "O+",
+    demandLabel: "Most Common",
+    canGiveTo: ["O+", "A+", "B+", "AB+"],
+    summary:
+      "O-positive red cells can help any Rh-positive recipient and are heavily needed across hospitals.",
+  },
+  {
+    code: "A-",
+    demandLabel: "High Demand",
+    canGiveTo: ["A-", "A+", "AB-", "AB+"],
+    summary:
+      "A-negative donations support both A and AB patients and are vital for maintaining balanced reserves.",
+  },
+  {
+    code: "A+",
+    demandLabel: "Widespread",
+    canGiveTo: ["A+", "AB+"],
+    summary:
+      "A-positive blood helps A+ and AB+ patients in trauma care, surgery, and ongoing medical treatments.",
+  },
+  {
+    code: "B-",
+    demandLabel: "Rare Type",
+    canGiveTo: ["B-", "B+", "AB-", "AB+"],
+    summary:
+      "B-negative donors play a crucial role for B and AB patients, especially when rare types are needed.",
+  },
+  {
+    code: "B+",
+    demandLabel: "Common",
+    canGiveTo: ["B+", "AB+"],
+    summary:
+      "B-positive red cells support B+ and AB+ patients and help meet everyday hospital demand.",
+  },
+  {
+    code: "AB-",
+    demandLabel: "Very Rare",
+    canGiveTo: ["AB-", "AB+"],
+    summary:
+      "AB-negative is one of the rarest blood types and is especially valuable for compatible recipients.",
+  },
+  {
+    code: "AB+",
+    demandLabel: "Universal Recipient",
+    canGiveTo: ["AB+"],
+    summary:
+      "AB-positive red cells help AB+ patients directly, while AB plasma is also widely valued in care.",
+  },
+];
+
+export default function WhoCanDonateSection() {
+  const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
+  const [isSelfCheckOpen, setIsSelfCheckOpen] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, "yes" | "no" | null>>({});
+  const [selectedGroupCode, setSelectedGroupCode] = useState<string>("O-");
+
+  const readyCount = PREP_ITEMS.filter((item) => checkedIds[item.id]).length;
+
+  const selectedGroup =
+    BLOOD_GROUPS.find((bg) => bg.code === selectedGroupCode) || BLOOD_GROUPS[0];
+
+  const togglePrepItem = (id: string) => {
+    setCheckedIds((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  const handleAnswer = (qId: string, value: "yes" | "no") => {
+    setAnswers((prev) => ({
+      ...prev,
+      [qId]: value,
+    }));
+  };
+
+  const resetSelfCheck = () => {
+    setAnswers({});
+  };
+
+  const answeredCount = Object.values(answers).filter(Boolean).length;
+  const hasNoAnswer = Object.values(answers).some((val) => val === "no");
+  const allYes =
+    answeredCount === SELF_CHECK_QUESTIONS.length && !hasNoAnswer;
 
   return (
-    <div className="min-h-screen text-slate-900 font-sans antialiased py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-28">
+    <section
+      aria-labelledby="eligibility-heading"
+      className="bg-stone-50 py-14 text-stone-900 transition-colors duration-300 dark:bg-black dark:text-stone-100 sm:py-16"
+    >
+      <div className="mx-auto max-w-6xl space-y-16 px-4 sm:px-6 lg:px-8">
+        {/* =========================
+            1. WHO CAN DONATE BLOOD?
+        ========================== */}
+        <div>
+          {/* Header Row */}
+          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <h2
+                id="eligibility-heading"
+                className="font-serif text-3xl font-bold tracking-tight text-red-600 dark:text-white sm:text-4xl"
+              >
+                Who can donate blood?
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+                Standard baseline guidelines protect your well-being and ensure every
+                donated unit is safe for hospital patients.
+              </p>
+            </div>
 
-        {/* ================= SECTION 1: WHO CAN DONATE BLOOD? ================= */}
-        <section className="space-y-12">
-          {/* Section Header */}
-          <div className="text-center max-w-2xl mx-auto">
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900">
-              Who can <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-500">donate blood?</span>
-            </h2>
-            <p className="text-slate-500 text-sm sm:text-base mt-3">
-              Most healthy adults can give blood. Here are the main general guidelines you need to know.
-            </p>
+            <button
+              type="button"
+              onClick={() => setIsSelfCheckOpen(true)}
+              className="w-fit shrink-0 cursor-pointer rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-semibold text-stone-800 shadow-2xs transition-colors hover:border-stone-400 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:hover:border-stone-600 dark:hover:bg-stone-800 sm:text-sm"
+            >
+              Take 4–Question Self-Check
+            </button>
           </div>
 
-          {/* Top Requirements Grid (3 Cards) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Age Requirement */}
-            <div className="relative overflow-hidden bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 group">
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-500 to-rose-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-red-600 transition-colors">
-                Age Requirement
-              </span>
-              <h3 className="text-3xl sm:text-4xl font-black text-red-600 mt-3 mb-2 tracking-tight group-hover:translate-x-1 transition-transform">
+          {/* Top 3-Column Eligibility Cards */}
+          <div className="grid grid-cols-1 divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xs dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900 md:grid-cols-3 md:divide-x md:divide-y-0">
+            {/* Card 1: Age */}
+            <div className="p-6 sm:p-7">
+              <div className="flex items-center justify-between text-xs font-medium text-stone-500 dark:text-stone-400">
+                <span>Age Requirement</span>
+                <Calendar className="h-4 w-4 text-stone-400 dark:text-stone-500" />
+              </div>
+              <p className="mt-5 font-serif text-2xl font-bold text-stone-950 dark:text-white sm:text-[1.7rem]">
                 Usually 18+
-              </h3>
-              <p className="text-slate-500 text-sm leading-relaxed">
-                The minimum and maximum eligible age depend on local blood donation guidelines and center policies.
+              </p>
+              <p className="mt-2.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400 sm:text-sm">
+                The minimum and maximum eligible age depend on local blood
+                donation guidelines and center policies.
               </p>
             </div>
 
-            {/* Weight Requirement */}
-            <div className="relative overflow-hidden bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 group">
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-500 to-rose-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-red-600 transition-colors">
-                Weight Requirement
-              </span>
-              <h3 className="text-3xl sm:text-4xl font-black text-red-600 mt-3 mb-2 tracking-tight group-hover:translate-x-1 transition-transform">
+            {/* Card 2: Weight */}
+            <div className="p-6 sm:p-7">
+              <div className="flex items-center justify-between text-xs font-medium text-stone-500 dark:text-stone-400">
+                <span>Weight Requirement</span>
+                <Scale className="h-4 w-4 text-stone-400 dark:text-stone-500" />
+              </div>
+              <p className="mt-5 font-serif text-2xl font-bold text-stone-950 dark:text-white sm:text-[1.7rem]">
                 Often 50 kg+
-              </h3>
-              <p className="text-slate-500 text-sm leading-relaxed">
-                Many donation centers require at least 50 kg (110 lbs) for a standard whole blood donation safety.
+              </p>
+              <p className="mt-2.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400 sm:text-sm">
+                Many donation centers require at least 50 kg (110 lbs) for a
+                standard whole blood donation safety.
               </p>
             </div>
 
-            {/* Good Health */}
-            <div className="relative overflow-hidden bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 group">
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-500 to-rose-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-red-600 transition-colors">
-                Good Health
-              </span>
-              <h3 className="text-3xl sm:text-4xl font-black text-red-600 mt-3 mb-2 tracking-tight group-hover:translate-x-1 transition-transform">
-                Fit & Healthy
-              </h3>
-              <p className="text-slate-500 text-sm leading-relaxed">
-                You should feel well on the day and pass the required health screen and hemoglobin testing.
+            {/* Card 3: Good Health */}
+            <div className="p-6 sm:p-7">
+              <div className="flex items-center justify-between text-xs font-medium text-stone-500 dark:text-stone-400">
+                <span>Good Health</span>
+                <Heart className="h-4 w-4 text-stone-400 dark:text-stone-500" />
+              </div>
+              <p className="mt-5 font-serif text-2xl font-bold text-stone-950 dark:text-white sm:text-[1.7rem]">
+                Fit &amp; Healthy
+              </p>
+              <p className="mt-2.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400 sm:text-sm">
+                You should feel well on the day and pass the required health
+                screen and hemoglobin testing.
               </p>
             </div>
           </div>
 
-          {/* Bottom Info Grid (3 Cards) */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Card 1: Before You Donate */}
-            <div className="bg-gradient-to-br from-red-50/90 via-red-50/40 to-white rounded-3xl p-8 border border-red-100/80 shadow-sm hover:shadow-lg transition-all duration-300">
-              <span className="inline-flex items-center gap-1.5 bg-red-600 text-white text-[11px] font-extrabold uppercase tracking-wider px-3.5 py-1.5 rounded-full mb-6 shadow-sm shadow-red-600/30">
-                Before You Donate
-              </span>
-              <h3 className="text-2xl font-black text-slate-900 mb-6 tracking-tight">
-                Prepare for your donation
-              </h3>
-              <ul className="space-y-4">
-                {[
-                  "Eat a healthy, iron-rich meal before donating.",
-                  "Drink plenty of fluids (water or juice) before your visit.",
-                  "Get a good night's sleep of 7-8 hours prior to donation.",
-                  "Avoid alcohol and heavy exercises right before donation."
-                ].map((item, i) => (
-                  <li key={i} className="flex items-start gap-3">
-                    <div className="bg-red-600 text-white rounded-full p-1 flex-shrink-0 mt-0.5 shadow-sm shadow-red-600/20">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    </div>
-                    <span className="text-xs sm:text-sm font-medium text-slate-700 leading-snug">
-                      {item}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Card 2: When To Wait */}
-            <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm hover:shadow-lg transition-all duration-300">
-              <span className="inline-block bg-slate-900 text-white text-[11px] font-extrabold uppercase tracking-wider px-3.5 py-1.5 rounded-full mb-6">
-                When To Wait
-              </span>
-              <h3 className="text-2xl font-black text-slate-900 mb-6 tracking-tight">
-                You may need medical clearance
-              </h3>
-              <ul className="space-y-4">
-                {[
-                  "People who are currently unwell, cold, or have a fever.",
-                  "People taking certain prescription medications or antibiotics.",
-                  "Pregnant individuals or those temporarily post-childbirth.",
-                  "Recent body art, tattoos, or surgical procedures."
-                ].map((item, i) => (
-                  <li key={i} className="flex items-start gap-3">
-                    <div className="border border-slate-300 text-slate-400 rounded-full p-1 flex-shrink-0 mt-0.5">
-                      <AlertCircle className="w-3.5 h-3.5" />
-                    </div>
-                    <span className="text-xs sm:text-sm text-slate-600 leading-snug">
-                      {item}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Card 3: Graphic Illustration Card */}
-            <div className="relative overflow-hidden rounded-3xl border border-red-100 bg-gradient-to-b from-red-50 to-white p-6 flex flex-col justify-between min-h-[340px] shadow-sm hover:shadow-md transition-shadow">
+          {/* Bottom 2-Column Split: Before You Donate & When To Wait */}
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Left Panel: Before You Donate */}
+            <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs dark:border-stone-800 dark:bg-stone-900 sm:p-7">
               <div>
-                <span className="inline-block bg-rose-100 text-rose-700 text-[10px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full mb-2">
-                  Why It Matters
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    Before You Donate
+                  </span>
+                  <span className="text-xs font-medium text-stone-500 dark:text-stone-400">
+                    {readyCount}/{PREP_ITEMS.length} ready
+                  </span>
+                </div>
+
+                <h3 className="mt-1.5 font-serif text-xl font-bold text-stone-950 dark:text-white sm:text-2xl">
+                  Prepare for your donation
+                </h3>
+
+                <ul className="mt-5 divide-y divide-stone-100 dark:divide-stone-800/80">
+                  {PREP_ITEMS.map((item) => {
+                    const isChecked = !!checkedIds[item.id];
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => togglePrepItem(item.id)}
+                          aria-pressed={isChecked}
+                          className="flex w-full cursor-pointer items-center gap-3.5 py-3.5 text-left transition-colors hover:text-stone-950 dark:hover:text-white"
+                        >
+                          <span
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                              isChecked
+                                ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500"
+                                : "border-stone-300 bg-white dark:border-stone-600 dark:bg-stone-800"
+                            }`}
+                          >
+                            {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
+                          </span>
+                          <span
+                            className={`text-xs leading-relaxed sm:text-sm ${
+                              isChecked
+                                ? "text-stone-400 line-through dark:text-stone-500"
+                                : "text-stone-700 dark:text-stone-300"
+                            }`}
+                          >
+                            {item.text}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <div className="mt-6 flex flex-col justify-between gap-3 border-t border-stone-100 pt-5 dark:border-stone-800 sm:flex-row sm:items-center">
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Check off each item as you prepare for your appointment.
+                </p>
+
+                <a
+                  href="/Register"
+                  className="inline-flex w-fit shrink-0 items-center justify-center rounded-lg bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200 sm:text-sm"
+                >
+                  Book Donation
+                </a>
+              </div>
+            </div>
+
+            {/* Right Panel: When To Wait */}
+            <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 shadow-2xs dark:border-stone-800 dark:bg-stone-900 sm:p-7">
+              <div>
+                <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  When To Wait
                 </span>
-                <h3 className="text-xl font-bold text-slate-900">Be A Hero Today</h3>
+
+                <h3 className="mt-1.5 font-serif text-xl font-bold text-stone-950 dark:text-white sm:text-2xl">
+                  You may need medical clearance
+                </h3>
+
+                <ul className="mt-5 divide-y divide-stone-100 dark:divide-stone-800/80">
+                  {WAIT_ITEMS.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-center gap-3.5 py-3.5 text-xs leading-relaxed text-stone-700 dark:text-stone-300 sm:text-sm"
+                    >
+                      <Clock className="h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              <div className="my-auto flex justify-center items-center py-4">
-                <img
-                  src="/img/Screenshot 2026-10-24 203537.png"
-                  alt="Blood Donation Illustration"
-                  className="w-48 h-auto object-contain hover:scale-105 transition-transform duration-300"
-                />
-              </div>
+              <div className="mt-6 flex flex-col justify-between gap-3 border-t border-stone-100 pt-5 dark:border-stone-800 sm:flex-row sm:items-center">
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Most temporary deferrals clear within days to a few months.
+                </p>
 
-              <div className="bg-white/90 backdrop-blur-md p-3.5 rounded-2xl border border-red-100 shadow-sm">
-                <p className="font-mono text-xs text-red-600 font-bold uppercase tracking-wider"> LIFE SAVER</p>
-                <p className="text-xs text-slate-600 font-medium">1 single donation can save up to 3 human lives.</p>
+                <button
+                  type="button"
+                  onClick={() => setIsSelfCheckOpen(true)}
+                  className="w-fit shrink-0 cursor-pointer text-xs font-semibold text-rose-600 underline-offset-4 hover:underline dark:text-rose-400 sm:text-sm"
+                >
+                  Review Eligibility Questions
+                </button>
               </div>
             </div>
           </div>
-        </section>
+        </div>
 
-        {/* ================= SECTION 2: WHAT HAPPENS ON THE DAY ================= */}
-        <section className="space-y-12">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="h-0.5 w-6 bg-red-600 inline-block rounded-full"></span>
-              <span className="text-xs font-extrabold uppercase tracking-widest text-red-600">
-                THE PROCESS
+        {/* =========================
+            2. WHO CAN YOUR BLOOD HELP?
+        ========================== */}
+        <div aria-labelledby="blood-help-heading">
+          {/* Header Row */}
+          <div className="flex flex-col justify-between gap-3 border-b border-stone-200 pb-5 dark:border-stone-800 sm:flex-row sm:items-end">
+            <div>
+              <h2
+                id="blood-help-heading"
+                className="font-serif text-3xl font-bold tracking-tight text-red-600 dark:text-white sm:text-4xl"
+              >
+                Who can your blood help?
+              </h2>
+              <p className="mt-2 text-xs leading-relaxed text-stone-600 dark:text-stone-400 sm:text-sm">
+                Select your blood group below to view match details and recipients.
+              </p>
+            </div>
+
+            <p className="text-xs text-stone-600 dark:text-stone-400 sm:text-sm">
+              Selected group:{" "}
+              <strong className="font-bold text-stone-950 dark:text-white">
+                {selectedGroup.code}
+              </strong>
+              <span className="mx-2 text-stone-300 dark:text-stone-700">·</span>
+              <span>
+                Can give to:{" "}
+                <strong className="font-semibold text-stone-900 dark:text-stone-200">
+                  {selectedGroup.canGiveTo.join(", ")}
+                </strong>
               </span>
-            </div>
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900">
-              What happens <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-500">on the day</span>
-            </h2>
-          </div>
-
-          {/* Process Stepper */}
-          <div className="relative pt-4">
-            <div className="hidden md:block absolute top-10 left-[10%] right-[10%] h-[2px] border-t-2 border-dashed border-red-200 z-0" />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 relative z-10">
-              {processSteps.map((step, index) => {
-                const isHovered = hoveredStep === index;
-                return (
-                  <div
-                    key={step.step}
-                    onMouseEnter={() => setHoveredStep(index)}
-                    onMouseLeave={() => setHoveredStep(null)}
-                    className="flex flex-col items-start group cursor-pointer transition-all duration-300"
-                  >
-                    <div className={`
-                      w-12 h-12 rounded-2xl border-2 flex items-center justify-center font-black text-base mb-5 transition-all duration-300 shadow-sm
-                      ${isHovered
-                        ? 'border-red-600 bg-red-600 text-white scale-110 shadow-lg shadow-red-600/30 -translate-y-1'
-                        : 'border-red-300 bg-white text-red-600 group-hover:border-red-600'}
-                    `}>
-                      {step.step}
-                    </div>
-
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="text-lg font-bold text-slate-900 group-hover:text-red-600 transition-colors">
-                        {step.title}
-                      </h3>
-                      <span className="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md font-semibold">
-                        {step.time}
-                      </span>
-                    </div>
-
-                    <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                      {step.description}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Full-width Red Impact Banner */}
-          <div className="bg-gradient-to-r from-red-600 via-rose-600 to-red-700 rounded-3xl text-white shadow-2xl shadow-red-600/25 overflow-hidden">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/20 p-8 sm:p-10">
-              {statsData.map((stat, i) => {
-                const IconComponent = stat.icon;
-                return (
-                  <div key={i} className="py-5 sm:py-2 px-4 first:pl-0 last:pr-0 flex flex-col justify-center">
-                    <div className="flex items-center gap-2 text-red-200 mb-2">
-                      <IconComponent className="w-5 h-5" />
-                    </div>
-                    <span className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight mb-1 text-white">
-                      {stat.value}
-                    </span>
-                    <span className="text-xs sm:text-sm text-red-100/90 font-medium">
-                      {stat.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* ================= SECTION 3: WHO CAN YOUR BLOOD HELP? ================= */}
-        <section className="space-y-8">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="h-0.5 w-6 bg-red-600 inline-block rounded-full"></span>
-              <span className="text-xs font-extrabold uppercase tracking-widest text-red-600">
-                COMPATIBILITY MATRIX
-              </span>
-            </div>
-            <h2 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 mb-2">
-              Who can <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-rose-500">your blood</span> help?
-            </h2>
-            <p className="text-slate-500 text-sm sm:text-base">
-              Select your blood group below to view match details and recipients.
             </p>
           </div>
 
-          {/* Interactive Blood Group Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {bloodGroups.map((item) => {
-              const isSelected = selectedBlood === item.group;
-
+          {/* 4x2 Blood Group Grid */}
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {BLOOD_GROUPS.map((group) => {
+              const isSelected = group.code === selectedGroup.code;
               return (
-                <div
-                  key={item.group}
-                  onClick={() => setSelectedBlood(item.group)}
-                  className={`
-                    relative p-6 sm:p-7 rounded-3xl cursor-pointer transition-all duration-300 border flex flex-col justify-between min-h-[150px]
-                    ${isSelected
-                      ? 'bg-slate-900 text-white border-slate-800 shadow-2xl scale-[1.02] ring-2 ring-red-500/60'
-                      : 'bg-white text-slate-900 border-slate-200/80 hover:border-red-300 hover:shadow-xl hover:-translate-y-1'}
-                  `}
+                <button
+                  key={group.code}
+                  type="button"
+                  onClick={() => setSelectedGroupCode(group.code)}
+                  aria-pressed={isSelected}
+                  className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-5 text-left transition-all duration-200 ${
+                    isSelected
+                      ? "border-rose-600 bg-white shadow-2xs ring-1 ring-rose-600/20 dark:border-rose-500 dark:bg-stone-900 dark:ring-rose-500/30"
+                      : "border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/70 dark:border-stone-800 dark:bg-stone-900/90 dark:hover:border-stone-700 dark:hover:bg-stone-900"
+                  }`}
                 >
-                  <div className="flex items-start justify-between">
-                    <span className={`text-4xl sm:text-5xl font-black tracking-tight ${isSelected ? 'text-red-500' : 'text-red-600'}`}>
-                      {item.group}
-                    </span>
-
-                    {isSelected ? (
-                      <span className="bg-red-500/20 border border-red-500/40 text-red-400 text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1 rounded-full">
-                        Selected
+                  <div>
+                    <div className="flex items-baseline justify-between gap-2 border-b border-stone-100 pb-3.5 dark:border-stone-800">
+                      <span className="font-serif text-2xl font-bold text-stone-950 dark:text-white">
+                        {group.code}
                       </span>
-                    ) : (
-                      <span className="text-[10px] text-slate-400 bg-slate-100 font-semibold px-2 py-0.5 rounded-full">
-                        {item.note}
+                      <span
+                        className={`text-xs font-medium ${
+                          isSelected
+                            ? "font-semibold text-rose-600 dark:text-rose-400"
+                            : "text-stone-500 dark:text-stone-400"
+                        }`}
+                      >
+                        {isSelected ? "Selected" : group.demandLabel}
                       </span>
-                    )}
-                  </div>
+                    </div>
 
-                  <div className="mt-5">
-                    <span className="text-[10px] font-bold uppercase tracking-widest block mb-1 text-slate-400">
-                      CAN GIVE TO
-                    </span>
-                    <p className={`text-sm sm:text-base font-bold ${isSelected ? 'text-white' : 'text-slate-800'}`}>
-                      {item.canGiveTo}
+                    <p className="mt-4 text-xs text-stone-500 dark:text-stone-400">
+                      Can give to
                     </p>
                   </div>
-                </div>
+
+                  <p className="mt-1.5 font-mono text-xs font-semibold text-stone-900 dark:text-stone-100 sm:text-sm">
+                    {group.canGiveTo.join(", ")}
+                  </p>
+                </button>
               );
             })}
           </div>
-        </section>
 
+          {/* Bottom Summary & CTA Row */}
+          <div className="mt-6 flex flex-col justify-between gap-4 border-t border-stone-200 pt-5 dark:border-stone-800 sm:flex-row sm:items-center">
+            <p className="text-xs leading-relaxed text-stone-600 dark:text-stone-400 sm:text-sm">
+              {selectedGroup.summary}
+            </p>
+
+            <a
+              href={`/Register?bloodGroup=${encodeURIComponent(selectedGroup.code)}`}
+              className="inline-flex w-fit shrink-0 items-center justify-center rounded-lg bg-rose-700 px-5 py-2.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rose-800 dark:bg-rose-600 dark:hover:bg-rose-500 sm:text-sm"
+            >
+              Donate as {selectedGroup.code}
+            </a>
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* 4-Question Self-Check Modal */}
+      {isSelfCheckOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="self-check-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-2xs"
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-white p-6 shadow-xl dark:border-stone-800 dark:bg-stone-900">
+            <div className="flex items-start justify-between gap-4 border-b border-stone-100 pb-4 dark:border-stone-800">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Quick Screening ({answeredCount}/{SELF_CHECK_QUESTIONS.length})
+                </p>
+                <h3
+                  id="self-check-title"
+                  className="mt-1 font-serif text-xl font-bold text-stone-950 dark:text-white"
+                >
+                  4-Question Donor Self-Check
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsSelfCheckOpen(false)}
+                aria-label="Close self-check modal"
+                className="cursor-pointer rounded-lg p-1.5 text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {SELF_CHECK_QUESTIONS.map((q, idx) => {
+                const current = answers[q.id];
+                return (
+                  <div
+                    key={q.id}
+                    className="rounded-xl border border-stone-200/80 bg-stone-50/70 p-4 dark:border-stone-800 dark:bg-stone-950/60"
+                  >
+                    <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 sm:text-sm">
+                      {idx + 1}. {q.question}
+                    </p>
+                    <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                      {q.hint}
+                    </p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleAnswer(q.id, "yes")}
+                        className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                          current === "yes"
+                            ? "bg-emerald-600 text-white"
+                            : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+                        }`}
+                      >
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAnswer(q.id, "no")}
+                        className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                          current === "no"
+                            ? "bg-rose-600 text-white"
+                            : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+                        }`}
+                      >
+                        No / Not Sure
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {answeredCount === SELF_CHECK_QUESTIONS.length && (
+              <div
+                className={`mt-4 rounded-xl border p-4 text-xs leading-relaxed sm:text-sm ${
+                  allYes
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    : "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+                }`}
+              >
+                {allYes
+                  ? "Based on these baseline answers, you appear generally eligible to proceed toward donation—final eligibility is always confirmed by on-site screening."
+                  : "One or more answers suggest waiting or checking with a medical professional before donating. Final eligibility is determined at the donation center."}
+              </div>
+            )}
+
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-stone-100 pt-4 dark:border-stone-800">
+              <button
+                type="button"
+                onClick={resetSelfCheck}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSelfCheckOpen(false)}
+                className="cursor-pointer rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 dark:bg-white dark:text-stone-950 dark:hover:bg-stone-200"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

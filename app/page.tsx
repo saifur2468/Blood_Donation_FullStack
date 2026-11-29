@@ -10,16 +10,15 @@ import React from 'react';
 
 const page = () => {
   return (
-    <main className="min-h-screen space-y-6 overflow-hidden">
-
+    <main className="min-h-screen overflow-hidden bg-stone-50 text-stone-900 dark:bg-black dark:text-stone-100">
       <ScrollAnimation>
         <Hero />
       </ScrollAnimation>
 
-
       <ScrollAnimation delay={0.1}>
         <EmergencyRequests />
       </ScrollAnimation>
+
       <ScrollAnimation delay={0.1}>
         <BloodDonationGuide />
       </ScrollAnimation>
@@ -27,9 +26,6 @@ const page = () => {
       <ScrollAnimation delay={0.1}>
         <HealthBenefitsSection />
       </ScrollAnimation>
-
-
-
 
       <ScrollAnimation delay={0.1}>
         <WhyChooseBloodLink />

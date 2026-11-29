@@ -4,7 +4,7 @@ import { MdBloodtype } from "react-icons/md";
 
 export default function Footer() {
   return (
-    <footer className="bg-slate-900 dark:bg-slate-900 text-slate-300 pt-16 pb-8 border-t border-slate-800 dark:border-slate-800">
+    <footer className="bg-slate-900 dark:bg-black text-slate-300 pt-16 pb-8 border-t border-slate-800 dark:border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
 
         {/* Brand Info */}

@@ -1,7 +1,6 @@
-
 "use client";
 
-import React from "react";
+import React, { useRef, useState, useEffect, useCallback } from "react";
 import {
   ShieldCheck,
   Clock,
@@ -10,6 +9,8 @@ import {
   MapPin,
   Heart,
   Droplets,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 import {
@@ -17,7 +18,6 @@ import {
   FaTint,
   FaEye,
   FaRibbon,
-  FaAmbulance,
   FaHandHoldingHeart,
 } from "react-icons/fa";
 
@@ -232,23 +232,100 @@ const OUR_WORKS: WorkItem[] = [
   },
 ];
 
+interface SliderControlsProps {
+  onPrev: () => void;
+  onNext: () => void;
+  canPrev: boolean;
+  canNext: boolean;
+  labelPrefix: string;
+}
+
+function SliderControls({
+  onPrev,
+  onNext,
+  canPrev,
+  canNext,
+  labelPrefix,
+}: SliderControlsProps) {
+  return (
+    <div className="flex shrink-0 items-center gap-2.5">
+      <button
+        type="button"
+        onClick={onPrev}
+        disabled={!canPrev}
+        aria-label={`Previous ${labelPrefix}`}
+        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 shadow-sm transition-all duration-200 hover:border-stone-300 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+
+      <button
+        type="button"
+        onClick={onNext}
+        disabled={!canNext}
+        aria-label={`Next ${labelPrefix}`}
+        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm transition-all duration-200 hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-rose-600 dark:hover:bg-rose-500"
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+function useCarousel(totalItems: number) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(totalItems > 1);
+
+  const updateScrollState = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanPrev(el.scrollLeft > 4);
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    window.addEventListener("resize", updateScrollState);
+    return () => window.removeEventListener("resize", updateScrollState);
+  }, [updateScrollState, totalItems]);
+
+  const scrollByStep = useCallback((direction: -1 | 1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    const gap = 24; // matches gap-6
+    const step = firstCard ? firstCard.offsetWidth + gap : el.clientWidth * 0.8;
+    el.scrollBy({
+      left: direction * step,
+      behavior: "smooth",
+    });
+  }, []);
+
+  return {
+    trackRef,
+    canPrev,
+    canNext,
+    updateScrollState,
+    slidePrev: () => scrollByStep(-1),
+    slideNext: () => scrollByStep(1),
+  };
+}
+
 export default function AboutPage() {
+  const campaignsSlider = useCarousel(DONATION_CAMPAIGNS.length);
+  const worksSlider = useCarousel(OUR_WORKS.length);
+
   return (
     <main className="min-h-screen bg-stone-50 py-16 font-sans text-stone-900 dark:bg-stone-950 dark:text-stone-100 sm:py-20">
-
       <div className="mx-auto max-w-6xl space-y-24 px-4 sm:px-6 lg:px-8">
-
         {/* =========================
             1. ABOUT SECTION
         ========================== */}
-
         <section className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-
           {/* Image */}
           <div className="relative lg:col-span-6">
-
             <div className="group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-lg dark:border-stone-800 dark:bg-stone-900 dark:shadow-black/40">
-
               <img
                 src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?q=80&w=1000&auto=format&fit=crop"
                 alt="Blood donation camp"
@@ -256,39 +333,30 @@ export default function AboutPage() {
               />
 
               <div className="absolute inset-0 flex items-end bg-gradient-to-t from-stone-950/70 via-transparent to-transparent p-6">
-
                 <p className="text-lg font-semibold text-white">
                   Every drop counts, every donor is a hero.
                 </p>
-
               </div>
-
             </div>
 
             {/* Donor Counter */}
             <div className="absolute -bottom-6 right-6 hidden items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-lg dark:border-stone-700 dark:bg-stone-900 dark:shadow-black/40 sm:flex">
-
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
                 <Users className="h-6 w-6" />
               </div>
 
               <div>
-                <p className="text-xl font-bold leading-none">
-                  10,000+
-                </p>
+                <p className="text-xl font-bold leading-none">10,000+</p>
 
                 <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
                   Active donors nationwide
                 </p>
               </div>
-
             </div>
-
           </div>
 
           {/* About Content */}
           <div className="space-y-6 lg:col-span-6">
-
             <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-rose-600 dark:bg-rose-950 dark:text-rose-400">
               <Heart className="h-4 w-4" />
               About {BRAND}
@@ -299,64 +367,51 @@ export default function AboutPage() {
             </h1>
 
             <div className="max-w-prose space-y-4 text-[15px] leading-relaxed text-stone-600 dark:text-stone-300">
-
               <p>
-                {BRAND} was launched on January 24, 2013,
-                with a simple motto: "Donate blood: save people
-                and be saved." Its main goal is to maintain a
-                database of blood donors, so that anyone can
-                contact a donor directly when a critically ill
-                patient needs blood.
+                {BRAND} was launched on January 24, 2013, with a simple motto:
+                "Donate blood: save people and be saved." Its main goal is to
+                maintain a database of blood donors, so that anyone can contact a
+                donor directly when a critically ill patient needs blood.
               </p>
 
               <p>
-                Donors register on the site, and people in need
-                search the platform to find a match. Blood cannot
-                be manufactured; only another human being can
-                give it. Yet many people still lose their lives
-                every year for lack of blood in an emergency.
-                With awareness among adults, that demand can be met.
+                Donors register on the site, and people in need search the
+                platform to find a match. Blood cannot be manufactured; only
+                another human being can give it. Yet many people still lose
+                their lives every year for lack of blood in an emergency. With
+                awareness among adults, that demand can be met.
               </p>
 
               <p>
-                If you are willing to donate, please register.
-                Patients who need blood urgently will be able
-                to find you.
+                If you are willing to donate, please register. Patients who need
+                blood urgently will be able to find you.
               </p>
-
             </div>
 
             {/* Features */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
               {FEATURES.map((feature) => (
                 <div
                   key={feature.title}
                   className="flex cursor-pointer items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-md dark:border-stone-800 dark:bg-stone-900"
                 >
-
                   <div className="mt-0.5 shrink-0 rounded-xl bg-rose-50 p-2.5 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
                     {feature.icon}
                   </div>
 
                   <div>
-                    <h3 className="text-sm font-semibold">
-                      {feature.title}
-                    </h3>
+                    <h3 className="text-sm font-semibold">{feature.title}</h3>
 
                     <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
                       {feature.text}
                     </p>
                   </div>
-
                 </div>
               ))}
-
             </div>
 
             {/* Buttons */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
-
               <a
                 href="/FindDonor"
                 className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-rose-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:bg-rose-700 hover:shadow-lg dark:hover:bg-rose-500"
@@ -371,22 +426,15 @@ export default function AboutPage() {
               >
                 Contact Us
               </a>
-
             </div>
-
           </div>
-
         </section>
-
 
         {/* =========================
             2. PARTNER HOSPITALS
         ========================== */}
-
         <section aria-labelledby="partners-heading">
-
           <div className="mx-auto mb-10 max-w-2xl text-center">
-
             <span className="text-xs font-bold uppercase tracking-widest text-rose-600 dark:text-rose-400">
               Our Healthcare Partners
             </span>
@@ -399,16 +447,13 @@ export default function AboutPage() {
             </h2>
 
             <p className="mt-3 text-sm text-stone-600 dark:text-stone-400">
-              Connecting with healthcare institutions to support
-              blood donation and emergency services.
+              Connecting with healthcare institutions to support blood donation
+              and emergency services.
             </p>
-
           </div>
 
           <div className="relative flex w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-
             <div className="flex w-max animate-marquee items-center gap-5">
-
               {HOSPITALS.concat(HOSPITALS).map((hospital, i) => (
                 <a
                   key={`${hospital.name}-${i}`}
@@ -417,20 +462,16 @@ export default function AboutPage() {
                   rel="noopener noreferrer"
                   className="group flex min-w-[250px] cursor-pointer items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:border-rose-300 hover:shadow-lg dark:border-stone-800 dark:bg-stone-900"
                 >
-
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-stone-100 bg-white p-2 dark:border-stone-700">
-
                     <img
                       src={`https://www.google.com/s2/favicons?domain=${hospital.domain}&sz=128`}
                       alt={`${hospital.name} logo`}
                       loading="lazy"
                       className="h-full w-full object-contain"
                     />
-
                   </div>
 
                   <div>
-
                     <h3 className="text-sm font-bold leading-snug text-stone-800 transition-colors group-hover:text-rose-600 dark:text-white">
                       {hospital.name}
                     </h3>
@@ -439,59 +480,60 @@ export default function AboutPage() {
                       <MapPin className="h-3 w-3" />
                       {hospital.location}
                     </p>
-
                   </div>
-
                 </a>
               ))}
-
             </div>
-
           </div>
-
         </section>
 
-
         {/* =========================
-            3. BLOOD DONATION CAMPAIGNS
+            3. OUR ACTIVITIES (SLIDER)
         ========================== */}
-
         <section aria-labelledby="campaign-heading">
+          <div className="mb-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-rose-600 dark:bg-rose-950 dark:text-rose-400">
+                <Droplets className="h-4 w-4" />
+                Our Activities
+              </span>
 
-          <div className="mx-auto mb-10 max-w-2xl text-center">
+              <h2
+                id="campaign-heading"
+                className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl"
+              >
+                Blood Donation Campaigns
+              </h2>
 
-            <span className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-rose-600 dark:bg-rose-950 dark:text-rose-400">
-              <Droplets className="h-4 w-4" />
-              Our Activities
-            </span>
+              <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+                Explore our blood donation activities and awareness campaigns
+                across different places.
+              </p>
+            </div>
 
-            <h2
-              id="campaign-heading"
-              className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl"
-            >
-              Blood Donation Campaigns
-            </h2>
-
-            <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
-              Explore our blood donation activities and awareness
-              campaigns across different places.
-            </p>
-
+            <SliderControls
+              onPrev={campaignsSlider.slidePrev}
+              onNext={campaignsSlider.slideNext}
+              canPrev={campaignsSlider.canPrev}
+              canNext={campaignsSlider.canNext}
+              labelPrefix="activities"
+            />
           </div>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-
+          <div
+            ref={campaignsSlider.trackRef}
+            onScroll={campaignsSlider.updateScrollState}
+            className="flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {DONATION_CAMPAIGNS.map((campaign) => (
               <a
                 key={campaign.id}
                 href={campaign.image}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group relative block cursor-pointer overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-2 hover:shadow-xl dark:border-stone-800 dark:bg-stone-900"
+                className="group relative block w-full shrink-0 snap-start cursor-pointer overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-stone-800 dark:bg-stone-900 sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]"
               >
-
                 <div className="relative aspect-[4/3] overflow-hidden">
-
                   <img
                     src={campaign.image}
                     alt={campaign.title}
@@ -502,7 +544,6 @@ export default function AboutPage() {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
 
                   <div className="absolute bottom-0 left-0 w-full p-5">
-
                     <span className="mb-2 inline-flex rounded-full bg-white/20 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
                       Blood Donation
                     </span>
@@ -514,75 +555,73 @@ export default function AboutPage() {
                     <p className="mt-1 text-sm text-white/80">
                       {campaign.title}
                     </p>
-
                   </div>
-
                 </div>
-
               </a>
             ))}
-
           </div>
-
         </section>
 
-
         {/* =========================
-            4. OUR WORK
+            4. OUR WORK (SLIDER)
         ========================== */}
-
         <section aria-labelledby="work-heading">
+          <div className="mb-12 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-rose-600 dark:bg-rose-950 dark:text-rose-400">
+                <FaHandHoldingHeart />
+                What We Do
+              </span>
 
-          <div className="mx-auto mb-12 max-w-2xl text-center">
+              <h2
+                id="work-heading"
+                className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl"
+              >
+                Our Work
+              </h2>
 
-            <span className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-rose-600 dark:bg-rose-950 dark:text-rose-400">
-              <FaHandHoldingHeart />
-              What We Do
-            </span>
+              <p className="mt-3 text-stone-600 dark:text-stone-300">
+                The programs we run to support communities and make emergency
+                care easier to reach.
+              </p>
+            </div>
 
-            <h2
-              id="work-heading"
-              className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl"
-            >
-              Our Work
-            </h2>
-
-            <p className="mt-3 text-stone-600 dark:text-stone-300">
-              The programs we run to support communities and make
-              emergency care easier to reach.
-            </p>
-
+            <SliderControls
+              onPrev={worksSlider.slidePrev}
+              onNext={worksSlider.slideNext}
+              canPrev={worksSlider.canPrev}
+              canNext={worksSlider.canNext}
+              labelPrefix="works"
+            />
           </div>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-
+          <div
+            ref={worksSlider.trackRef}
+            onScroll={worksSlider.updateScrollState}
+            className="flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {OUR_WORKS.map((work) => (
               <article
                 key={work.id}
-                className={`group flex cursor-pointer flex-col rounded-3xl border border-white bg-gradient-to-b ${work.card} p-5 shadow-sm ring-1 ring-stone-200/60 transition-all duration-300 hover:-translate-y-2 hover:shadow-xl dark:border-stone-800 dark:ring-stone-800`}
+                className={`group flex w-full shrink-0 snap-start cursor-pointer flex-col rounded-3xl border border-white bg-gradient-to-b ${work.card} p-5 shadow-sm ring-1 ring-stone-200/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-stone-800 dark:ring-stone-800 sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]`}
               >
-
                 {/* Work Image */}
                 <div className="aspect-[4/3] cursor-pointer overflow-hidden rounded-2xl border-2 border-white bg-stone-100 shadow-sm dark:border-stone-700 dark:bg-stone-800">
-
                   <img
                     src={work.image}
                     alt={work.title}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                   />
-
                 </div>
 
                 {/* Work Content */}
                 <div className="flex flex-1 items-start gap-4 px-2 pb-2 pt-6">
-
                   <div className="shrink-0" aria-hidden="true">
                     {work.icon}
                   </div>
 
                   <div className="flex min-h-full flex-1 flex-col">
-
                     <h3 className="text-lg font-semibold leading-snug">
                       {work.title}
                     </h3>
@@ -598,27 +637,14 @@ export default function AboutPage() {
                       Read More
 
                       <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-
                     </a>
-
                   </div>
-
                 </div>
-
               </article>
             ))}
-
           </div>
-
         </section>
-
-
-       
-
-        
-
       </div>
-
     </main>
   );
 }

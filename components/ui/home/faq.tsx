@@ -42,7 +42,7 @@ export default function FAQSection() {
     };
 
     return (
-        <section className="py-20 px-4 md:px-8 bg-white dark:bg-slate-950 overflow-hidden">
+        <section className="py-20 px-4 md:px-8 bg-salte-50 dark:bg-black overflow-hidden">
             <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
 
                 {/* Left Side: Images & Experience Box Grid */}
