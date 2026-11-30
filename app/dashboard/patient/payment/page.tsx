@@ -2,12 +2,14 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  History,
   CheckCircle,
   Clock,
   FileText,
   ChevronLeft,
   ChevronRight,
+  Search,
+  Copy,
+  Check,
 } from "lucide-react";
 
 interface DonationHistoryItem {
@@ -58,6 +60,9 @@ export default function PatientPaymentHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState<string>("All");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -86,7 +91,51 @@ export default function PatientPaymentHistoryPage() {
     fetchHistory();
   }, []);
 
-  const totalItems = history.length;
+  const bloodGroups = useMemo(() => {
+    const groups = new Set<string>();
+    history.forEach((item) => {
+      const formatted = formatBloodGroup(item.request?.bloodGroup);
+      if (formatted && formatted !== "-") {
+        groups.add(formatted);
+      }
+    });
+    return ["All", ...Array.from(groups)];
+  }, [history]);
+
+  const filteredHistory = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return history.filter((item) => {
+      const bg = formatBloodGroup(item.request?.bloodGroup);
+      if (selectedGroup !== "All" && bg !== selectedGroup) {
+        return false;
+      }
+      if (!q) return true;
+
+      const hospital = (item.request?.hospitalName || "Emergency Support").toLowerCase();
+      const dateStr = formatDate(item).toLowerCase();
+      const idStr = item.id.toLowerCase();
+      return (
+        hospital.includes(q) ||
+        dateStr.includes(q) ||
+        idStr.includes(q) ||
+        bg.toLowerCase().includes(q)
+      );
+    });
+  }, [history, searchQuery, selectedGroup]);
+
+  const paidCount = useMemo(
+    () =>
+      history.filter((item) => (item.paymentStatus || "PAID") === "PAID")
+        .length,
+    [history]
+  );
+
+  const latestDate = useMemo(() => {
+    if (history.length === 0) return "-";
+    return formatDate(history[0]);
+  }, [history]);
+
+  const totalItems = filteredHistory.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
   // Page size bodlale ba data kome gele page out-of-range hole thik kore dey
@@ -96,11 +145,23 @@ export default function PatientPaymentHistoryPage() {
 
   const paginated = useMemo(() => {
     const startIdx = (page - 1) * pageSize;
-    return history.slice(startIdx, startIdx + pageSize);
-  }, [history, page, pageSize]);
+    return filteredHistory.slice(startIdx, startIdx + pageSize);
+  }, [filteredHistory, page, pageSize]);
 
   const showingFrom = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
   const showingTo = Math.min(page * pageSize, totalItems);
+
+  const handleCopyId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedId(id);
+      setTimeout(() => {
+        setCopiedId((prev) => (prev === id ? null : prev));
+      }, 1500);
+    } catch (err) {
+      console.error("Failed to copy ID:", err);
+    }
+  };
 
   if (loading) {
     return (
@@ -111,114 +172,203 @@ export default function PatientPaymentHistoryPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      
+    <div className="max-w-5xl mx-auto space-y-5">
+      {/* Header */}
       <div>
-        <h2 className="text-xl font-extrabold text-center text-red-600 dark:text-red-400">
-            Payment & Receipt History
-          </h2>
-          <p className="text-xl text-center mt-2 font-semibold text-slate-500 dark:text-slate-400">
-            View your payment statuses and download PDF receipts.
-          </p>
+        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+          Payment <span className="font-serif font-normal italic">&amp;</span>{" "}
+          Receipt History
+        </h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          View your payment statuses and download PDF receipts.
+        </p>
       </div>
 
-      {totalItems === 0 ? (
-        <div className="bg-white dark:bg-slate-900 p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+      {/* Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+        <div className="px-5 py-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Total Records
+          </p>
+          <p className="mt-1.5 text-lg font-extrabold font-mono text-slate-900 dark:text-slate-100">
+            {history.length} {history.length === 1 ? "Receipt" : "Receipts"}
+          </p>
+        </div>
+
+        <div className="px-5 py-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Settlement Status
+          </p>
+          <p className="mt-1.5 text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+            {paidCount} / {history.length} PAID
+          </p>
+        </div>
+
+        <div className="px-5 py-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Latest Transaction
+          </p>
+          <p className="mt-1.5 text-lg font-extrabold font-mono text-slate-900 dark:text-slate-100">
+            {latestDate}
+          </p>
+        </div>
+      </div>
+
+      {history.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
           No payment history found.
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                <tr>
-                  <th className="px-5 py-3 font-bold w-14">SL</th>
-                  <th className="px-5 py-3 font-bold">Hospital</th>
-                  <th className="px-5 py-3 font-bold">Blood group</th>
-                  <th className="px-5 py-3 font-bold">Date</th>
-                  <th className="px-5 py-3 font-bold">Record ID</th>
-                  <th className="px-5 py-3 font-bold">Status</th>
-                  <th className="px-5 py-3 font-bold text-right">Receipt</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {paginated.map((item, idx) => {
-                  const isPaid = (item.paymentStatus || "PAID") === "PAID";
-                  return (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
-                    >
-                      <td className="px-5 py-4 font-semibold text-slate-400 dark:text-slate-500">
-                        {(page - 1) * pageSize + idx + 1}
-                      </td>
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+          {/* Toolbar: Search + Blood Group Filter */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="relative w-full md:max-w-sm">
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search hospital, date, or record ID..."
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-slate-700"
+              />
+            </div>
 
-                      <td className="px-5 py-4 font-bold text-slate-900 dark:text-slate-100">
-                        {item.request?.hospitalName || "Emergency Support"}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-300 font-extrabold border border-red-100 dark:border-red-900">
-                          {formatBloodGroup(item.request?.bloodGroup)}
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-4 font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        {formatDate(item)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span
-                          title={item.id}
-                          className="font-mono text-[10px] text-slate-400 dark:text-slate-500"
-                        >
-                          {item.id.slice(0, 8)}...
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-extrabold border ${
-                            isPaid
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900"
-                              : "bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900"
-                          }`}
-                        >
-                          {isPaid ? (
-                            <CheckCircle className="w-3.5 h-3.5" />
-                          ) : (
-                            <Clock className="w-3.5 h-3.5" />
-                          )}
-                          {item.paymentStatus || "PAID"}
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-4 text-right">
-                        {item.receiptUrl ? (
-                          <a
-                            href={item.receiptUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-950 dark:text-blue-300 dark:border-blue-900 rounded-lg font-bold transition-colors whitespace-nowrap"
-                          >
-                            <FileText className="w-3.5 h-3.5" /> View PDF
-                          </a>
-                        ) : (
-                          <span className="text-slate-400 dark:text-slate-500 text-[10px] italic whitespace-nowrap">
-                            Receipt generating...
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 md:pb-0">
+              {bloodGroups.map((group) => {
+                const active = selectedGroup === group;
+                return (
+                  <button
+                    key={group}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGroup(group);
+                      setPage(1);
+                    }}
+                    className={`notranslate px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                        : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    {group}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
+          {/* Table */}
+          {totalItems === 0 ? (
+            <div className="p-8 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+              No matching records found.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                  <tr>
+                    <th className="px-5 py-3 font-medium w-14">SL</th>
+                    <th className="px-5 py-3 font-medium">Hospital</th>
+                    <th className="px-5 py-3 font-medium">Blood group</th>
+                    <th className="px-5 py-3 font-medium">Date</th>
+                    <th className="px-5 py-3 font-medium">Record ID</th>
+                    <th className="px-5 py-3 font-medium">Status</th>
+                    <th className="px-5 py-3 font-medium text-right">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {paginated.map((item, idx) => {
+                    const isPaid = (item.paymentStatus || "PAID") === "PAID";
+                    const isCopied = copiedId === item.id;
+                    return (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="px-5 py-4 font-mono text-slate-400 dark:text-slate-500">
+                          {(page - 1) * pageSize + idx + 1}
+                        </td>
+
+                        <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100">
+                          {item.request?.hospitalName || "Emergency Support"}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <span className="notranslate font-mono font-bold text-red-600 dark:text-red-400">
+                            {formatBloodGroup(item.request?.bloodGroup)}
+                          </span>
+                        </td>
+
+                        <td className="px-5 py-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {formatDate(item)}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            <span title={item.id}>{item.id.slice(0, 8)}...</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyId(item.id)}
+                              title="Copy Record ID"
+                              aria-label="Copy Record ID"
+                              className="text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                            >
+                              {isCopied ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold ${
+                              isPaid
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-amber-600 dark:text-amber-400"
+                            }`}
+                          >
+                            {isPaid ? (
+                              <CheckCircle className="w-3.5 h-3.5" />
+                            ) : (
+                              <Clock className="w-3.5 h-3.5" />
+                            )}
+                            {item.paymentStatus || "PAID"}
+                          </span>
+                        </td>
+
+                        <td className="px-5 py-4 text-right">
+                          {item.receiptUrl ? (
+                            <a
+                              href={item.receiptUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 dark:bg-slate-800/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg font-medium transition-colors whitespace-nowrap"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-red-500 dark:text-red-400" />
+                              View PDF
+                            </a>
+                          ) : (
+                            <span className="text-slate-400 dark:text-slate-500 text-[10px] italic whitespace-nowrap">
+                              Receipt generating...
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           {/* Pagination footer */}
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-3 px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs">
             <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400 font-semibold">
               <span>
                 Showing {showingFrom}-{showingTo} of {totalItems}
@@ -254,7 +404,10 @@ export default function PatientPaymentHistoryPage() {
 
               {getPageNumbers(page, totalPages).map((p, i) =>
                 p === "..." ? (
-                  <span key={`dots-${i}`} className="px-2 text-slate-400 dark:text-slate-500">
+                  <span
+                    key={`dots-${i}`}
+                    className="px-2 text-slate-400 dark:text-slate-500"
+                  >
                     ...
                   </span>
                 ) : (

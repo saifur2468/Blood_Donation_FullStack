@@ -5,6 +5,8 @@ import { AlertCircle, CheckCircle, Droplet } from "lucide-react";
 import SharedTable from "@/components/ui/tabel"; 
 import StatusBadge from "@/components/ui/badge"; 
 import { usePagination } from "@/hooks/usePagination"; 
+import { FaPhoenixFramework, FaPhoneAlt } from "react-icons/fa";
+import { MdBloodtype } from "react-icons/md";
 
 interface Patient {
   fullName: string;
@@ -111,7 +113,7 @@ export default function DonorRequestsPage() {
       render: (row: BloodRequest) => (
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center justify-center font-extrabold border border-red-100 dark:border-red-900 shrink-0">
-            <Droplet className="w-4 h-4 fill-red-600 text-red-600 dark:fill-red-400 dark:text-red-400" />
+           <MdBloodtype />
           </div>
           <div>
             <p className="font-extrabold text-slate-900 dark:text-slate-100">{row.hospitalName}</p>
@@ -138,7 +140,7 @@ export default function DonorRequestsPage() {
       render: (row: BloodRequest) => (
         <div className="space-y-0.5">
           <p className="font-bold text-slate-800 dark:text-slate-200">{row.patient?.fullName || "N/A"}</p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">📞 {row.contactNumber || row.patient?.phoneNumber || "N/A"}</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2"> <FaPhoneAlt />{row.contactNumber || row.patient?.phoneNumber || "N/A"}</p>
         </div>
       ),
     },
