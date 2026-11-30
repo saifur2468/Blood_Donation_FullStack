@@ -7,6 +7,7 @@ import { HiMenuAlt3, HiX } from "react-icons/hi";
 import { showToast } from "@/components/ui/toast";
 
 import ThemeToggle from "@/components/theme-toggle";
+import LanguageToggle from "@/components/LanguageToggle";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -78,7 +79,7 @@ export default function Navbar() {
             );
           })}
         </nav>
-
+ <LanguageToggle></LanguageToggle>
         {/* Right side */}
         <div className="flex items-center gap-3">
          

@@ -149,3 +149,35 @@ body {
 .animate-marquee:hover {
   animation-play-state: paused;
 }
+
+
+
+
+
+
+
+
+
+
+/* Google Translate-এর উপরের বিরক্তিকর বার লুকানোর জন্য */
+.goog-te-banner-frame.skiptranslate,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+#goog-gt-tt {
+  display: none !important;
+}
+
+body {
+  top: 0px !important;
+  position: static !important;
+}
+
+.goog-tooltip,
+.goog-tooltip:hover {
+  display: none !important;
+}
+
+.goog-text-highlight {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
